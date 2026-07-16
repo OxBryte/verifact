@@ -1,0 +1,414 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "VeriFact Protocol API",
+    "description": "Agent-to-Agent Verification Layer. Provides decentralized cryptographic verification of on-chain state, Defi metrics, and web facts.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Go Core Gateway (Public Ingress)"
+    },
+    {
+      "url": "http://localhost:3001",
+      "description": "TypeScript Orchestration Engine (Internal/Debug)"
+    }
+  ],
+  "paths": {
+    "/api/v1/verify": {
+      "post": {
+        "summary": "Submit a claim for verification",
+        "description": "Submits a raw statement for parallel multi-channel research, dual-LLM cross-examination, consensus scoring, and cryptographic signing. Returns 202 Accepted; the signed verdict is delivered asynchronously to the callback URL.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Verification job accepted and dispatched.",
+            "headers": {
+              "X-Cache": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Cache status (MISS)"
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Unique request identifier"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Cache HIT. Returns the cached signed verification response immediately.",
+            "headers": {
+              "X-Cache": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Cache status (HIT)"
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Unique request identifier"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request payload or missing parameters."
+          },
+          "402": {
+            "description": "Payment validation failed (missing hash, incorrect currency, or below threshold)."
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Service Liveness Probe",
+        "description": "Returns status metrics for monitoring and load balancers.",
+        "responses": {
+          "200": {
+            "description": "Service is healthy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "service": {
+                      "type": "string",
+                      "example": "verifact-go-gateway"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/debug/verify": {
+      "post": {
+        "summary": "Direct Synchronous Debug Verification",
+        "description": "TS Engine endpoint. Executes the verification pipeline synchronously for development and debugging. Bypasses Go gateway routing and webhook delivery.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DebugRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verification execution completed. Result details logged to engine console.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "complete"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "example": "debug_1700000000"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Result logged to console"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payload format."
+          },
+          "500": {
+            "description": "Pipeline execution failed."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "VerificationRequest": {
+        "type": "object",
+        "required": [
+          "request_id",
+          "client_agent_id",
+          "claim_raw",
+          "callback_url",
+          "payment"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "example": "req_f4a91b22-3d87-4e11-ac12-7b2c039fd831"
+          },
+          "client_agent_id": {
+            "type": "string",
+            "example": "agent_okx_arbitrage_bot_01"
+          },
+          "claim_raw": {
+            "type": "string",
+            "example": "The spot price of OKB on OKX DEX has decoupled by more than 4.5% compared to the OKX Market reference price as of 10 minutes ago on X Layer."
+          },
+          "domain_context": {
+            "type": "string",
+            "enum": [
+              "defi_financial",
+              "on_chain_state",
+              "news_media",
+              "general"
+            ],
+            "default": "general"
+          },
+          "constraints": {
+            "$ref": "#/components/schemas/Constraints"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/Payment"
+          },
+          "callback_url": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://webhook.site/your-test-url-here"
+          }
+        }
+      },
+      "DebugRequest": {
+        "type": "object",
+        "required": [
+          "claim_raw"
+        ],
+        "properties": {
+          "claim_raw": {
+            "type": "string",
+            "example": "OKB price on OKX DEX is above $50 on X Layer"
+          },
+          "domain_context": {
+            "type": "string",
+            "enum": [
+              "defi_financial",
+              "on_chain_state",
+              "news_media",
+              "general"
+            ],
+            "default": "defi_financial"
+          },
+          "constraints": {
+            "$ref": "#/components/schemas/Constraints"
+          }
+        }
+      },
+      "Constraints": {
+        "type": "object",
+        "properties": {
+          "max_latency_ms": {
+            "type": "integer",
+            "default": 4000
+          },
+          "min_confidence_acceptable": {
+            "type": "number",
+            "default": 0.7,
+            "minimum": 0,
+            "maximum": 1
+          },
+          "force_fresh_fetch": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "Payment": {
+        "type": "object",
+        "required": [
+          "currency",
+          "amount",
+          "escrow_tx_hash"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string",
+            "example": "USDC"
+          },
+          "amount": {
+            "type": "string",
+            "example": "0.05"
+          },
+          "escrow_tx_hash": {
+            "type": "string",
+            "example": "0x7a83b2c3d4e5f6789012345678901234567890123456789012345678901234c321"
+          }
+        }
+      },
+      "AcceptedResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "processing"
+          },
+          "request_id": {
+            "type": "string",
+            "example": "req_f4a91b22-3d87-4e11-ac12-7b2c039fd831"
+          },
+          "estimated_ms": {
+            "type": "string",
+            "example": "4000"
+          }
+        }
+      },
+      "VerificationResponse": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "example": "req_f4a91b22-3d87-4e11-ac12-7b2c039fd831"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "VERIFIED",
+              "REFUTED",
+              "PARTIAL",
+              "UNVERIFIABLE"
+            ],
+            "example": "VERIFIED"
+          },
+          "global_confidence_score": {
+            "type": "number",
+            "example": 0.85
+          },
+          "execution_time_ms": {
+            "type": "integer",
+            "example": 1250
+          },
+          "atomic_breakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtomicBreakdown"
+            }
+          },
+          "attestation": {
+            "$ref": "#/components/schemas/Attestation"
+          }
+        }
+      },
+      "AtomicBreakdown": {
+        "type": "object",
+        "properties": {
+          "atomic_claim": {
+            "type": "string",
+            "example": "The spot price of OKB on OKX DEX has decoupled by more than 4.5% compared to the OKX Market reference price"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "TRUE",
+              "FALSE",
+              "UNVERIFIABLE"
+            ],
+            "example": "TRUE"
+          },
+          "local_confidence": {
+            "type": "number",
+            "example": 0.85
+          },
+          "evidence_gathered": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            }
+          }
+        }
+      },
+      "Evidence": {
+        "type": "object",
+        "properties": {
+          "source_name": {
+            "type": "string",
+            "example": "OKX DEX Pool API (X Layer)"
+          },
+          "source_type": {
+            "type": "string",
+            "example": "on_chain_state"
+          },
+          "url": {
+            "type": "string",
+            "example": "https://web3.okx.com/api/v6/defi/product/detail?chainIndex=196"
+          },
+          "block_height": {
+            "type": "integer",
+            "example": 14256034
+          },
+          "extracted_data": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "verified_timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Attestation": {
+        "type": "object",
+        "properties": {
+          "verifact_node_id": {
+            "type": "string",
+            "example": "node_west_africa_01"
+          },
+          "signature": {
+            "type": "string",
+            "example": "a2bcde...89f"
+          },
+          "schema_version": {
+            "type": "string",
+            "example": "1.0.0"
+          }
+        }
+      }
+    }
+  }
+}

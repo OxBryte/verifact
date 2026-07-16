@@ -1,0 +1,24 @@
+{
+  "name": "verifact-ts-engine",
+  "version": "1.0.0",
+  "description": "VeriFact Protocol — TypeScript Agentic Orchestration Layer",
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --watch src/server.ts",
+    "start": "bun run src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.54.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "openai": "^4.103.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.2",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.2"
+  }
+}
